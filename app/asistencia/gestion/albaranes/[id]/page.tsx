@@ -25,6 +25,11 @@ interface ReadPhotoResponse {
   incident?: { name: string; lines: { name: string; quantity: number; uom: string }[] } | null;
 }
 
+interface IncidentResponse {
+  status: "ok";
+  incident: { id: number; name: string };
+}
+
 interface UpdateResponse {
   status: "ok";
   picking: Picking;
@@ -154,10 +159,12 @@ export default function AlbaranPage() {
   const [scheduledDate, setScheduledDate] = useState("");
   const [quantities, setQuantities] = useState<Record<number, string>>({});
   const [collected, setCollected] = useState(false);
-  const [busy, setBusy] = useState<"save" | "validate" | "ai" | null>(null);
+  const [busy, setBusy] = useState<"save" | "validate" | "ai" | "incident" | null>(null);
   const aiInput = useRef<HTMLInputElement>(null);
   const [confirming, setConfirming] = useState(false);
   const [incident, setIncident] = useState<ReadPhotoResponse["incident"]>(null);
+  // «Crear incidencia» (albaranes hechos): null = formulario cerrado
+  const [incidentText, setIncidentText] = useState<string | null>(null);
 
   function load(next: Picking) {
     setPicking(next);
@@ -265,6 +272,31 @@ export default function AlbaranPage() {
           ? `Foto adjuntada. La IA ha rellenado ${read.join(", ")}: revísalo y pulsa Guardar.`
           : "Foto adjuntada. La IA no ha encontrado datos del albarán en la foto."
       );
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Error de conexión");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function createIncident() {
+    if (!picking || incidentText === null) return;
+    const description = incidentText.trim();
+    if (!description) {
+      setError("Indica la descripción de la incidencia");
+      return;
+    }
+    setError(null);
+    setMessage(null);
+    setBusy("incident");
+    try {
+      const res = await api.post<IncidentResponse>(
+        `/api/asistencia/gestion/albaranes/${picking.id}/incidencia`,
+        { description },
+        token
+      );
+      setIncidentText(null);
+      setMessage(`Incidencia ${res.incident.name} creada.`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Error de conexión");
     } finally {
@@ -520,6 +552,48 @@ export default function AlbaranPage() {
               </>
             ) : null}
           </>
+        ) : null}
+
+        {picking?.state === "done" ? (
+          incidentText === null ? (
+            <Button
+              className="bg-amber-500! hover:bg-amber-600! disabled:bg-amber-300!"
+              disabled={busy !== null}
+              onClick={() => {
+                setMessage(null);
+                setIncidentText("");
+              }}
+            >
+              Crear incidencia
+            </Button>
+          ) : (
+            <div className="flex flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
+              <p className="text-sm font-semibold text-amber-900">
+                Nueva incidencia{picking.partner_name ? ` · ${picking.partner_name}` : ""}
+              </p>
+              <textarea
+                className={`${inputClass} bg-white`}
+                rows={4}
+                aria-label="Descripción de la incidencia"
+                placeholder="Describe la incidencia..."
+                value={incidentText}
+                onChange={(e) => setIncidentText(e.target.value)}
+                autoFocus
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="secondary" disabled={busy !== null} onClick={() => setIncidentText(null)}>
+                  Cancelar
+                </Button>
+                <Button
+                  className="bg-amber-500! hover:bg-amber-600! disabled:bg-amber-300!"
+                  disabled={busy !== null || !incidentText.trim()}
+                  onClick={createIncident}
+                >
+                  {busy === "incident" ? "Creando…" : "Crear"}
+                </Button>
+              </div>
+            </div>
+          )
         ) : null}
 
         <Button variant="secondary" onClick={() => router.push("/asistencia/gestion/albaranes")}>
