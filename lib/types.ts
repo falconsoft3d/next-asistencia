@@ -100,7 +100,19 @@ export interface Picking {
   /** Documentos adjuntos al albarán (fotos, PDF...): para validar hace falta al menos uno */
   photo_count: number;
   documents: PickingDocument[];
+  /** Incidencias del albarán (Compras > Informes > Incidencia), la más reciente primero */
+  incidents?: PickingIncident[];
   lines: PickingLine[];
+}
+
+export interface PickingIncident {
+  id: number;
+  name: string;
+  /** «YYYY-MM-DD HH:MM» en hora local */
+  date: string;
+  user_name: string;
+  partner_name: string;
+  description: string;
 }
 
 export interface PickingDocument {
@@ -111,7 +123,7 @@ export interface PickingDocument {
   source: "albaran" | "pedido";
 }
 
-export type PickingSummary = Omit<Picking, "lines" | "photo_count" | "documents">;
+export type PickingSummary = Omit<Picking, "lines" | "photo_count" | "documents" | "incidents">;
 
 export interface PartnerAttendance {
   id: number;

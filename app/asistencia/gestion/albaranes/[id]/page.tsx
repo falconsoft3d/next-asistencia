@@ -6,7 +6,7 @@ import { Alert, Button, Card, PageShell, Spinner, Subtitle, Title, inputClass } 
 import { api, ApiError } from "@/lib/api";
 import { toJpegBase64 } from "@/lib/photo";
 import { albaranFlash, employeeAuth } from "@/lib/storage";
-import type { Picking, PickingDocument } from "@/lib/types";
+import type { Picking, PickingDocument, PickingIncident } from "@/lib/types";
 
 interface PickingResponse {
   status: "ok";
@@ -28,6 +28,7 @@ interface ReadPhotoResponse {
 interface IncidentResponse {
   status: "ok";
   incident: { id: number; name: string };
+  incidents: PickingIncident[];
 }
 
 interface UpdateResponse {
@@ -50,6 +51,11 @@ function todayLocal() {
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+function fmtDateTime(value: string) {
+  if (!value) return "—";
+  return `${fmtDate(value)} ${value.slice(11, 16)}`;
 }
 
 function quantitiesOf(picking: Picking): Record<number, string> {
@@ -165,6 +171,8 @@ export default function AlbaranPage() {
   const [incident, setIncident] = useState<ReadPhotoResponse["incident"]>(null);
   // «Crear incidencia» (albaranes hechos): null = formulario cerrado
   const [incidentText, setIncidentText] = useState<string | null>(null);
+  // Botón inteligente «Incidencias»: despliega la lista
+  const [showIncidents, setShowIncidents] = useState(false);
 
   function load(next: Picking) {
     setPicking(next);
@@ -296,6 +304,8 @@ export default function AlbaranPage() {
         token
       );
       setIncidentText(null);
+      setPicking((prev) => (prev ? { ...prev, incidents: res.incidents } : prev));
+      setShowIncidents(true);
       setMessage(`Incidencia ${res.incident.name} creada.`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Error de conexión");
@@ -332,7 +342,37 @@ export default function AlbaranPage() {
                   {picking.state_label}
                 </span>
               </span>
+              {picking.incidents?.length ? (
+                <button
+                  type="button"
+                  aria-expanded={showIncidents}
+                  onClick={() => setShowIncidents((v) => !v)}
+                  className="mt-1 inline-flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-semibold text-amber-900 hover:bg-amber-100"
+                >
+                  <span aria-hidden>⚠</span>
+                  {picking.incidents.length} {picking.incidents.length === 1 ? "Incidencia" : "Incidencias"}
+                  <span aria-hidden className="text-xs">{showIncidents ? "▲" : "▼"}</span>
+                </button>
+              ) : null}
             </div>
+
+            {showIncidents && picking.incidents?.length ? (
+              <ul className="flex flex-col gap-2">
+                {picking.incidents.map((inc) => (
+                  <li key={inc.id} className="rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-sm">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                      <span className="font-semibold text-amber-900">{inc.name}</span>
+                      <span className="text-xs text-slate-500">
+                        {fmtDateTime(inc.date)}
+                        {inc.user_name ? ` · ${inc.user_name}` : ""}
+                      </span>
+                    </div>
+                    {inc.partner_name ? <p className="text-xs text-slate-500">{inc.partner_name}</p> : null}
+                    <p className="mt-1 whitespace-pre-line text-slate-800">{inc.description}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
 
             <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-sm">
               <dt className="text-slate-500">Proveedor</dt>
