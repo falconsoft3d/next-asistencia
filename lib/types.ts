@@ -319,6 +319,17 @@ export interface Meeting {
   state: "pending" | "signed";
   description?: string;
   signatures?: MeetingSignature[];
+  attachments?: MeetingAttachment[];
+}
+
+export interface MeetingAttachment {
+  id: number;
+  name: string;
+  mimetype: string;
+  size: number;
+  uploaded_by: string;
+  date: string;
+  can_delete: boolean;
 }
 
 export interface MeetingEmployee {

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { MeetingAttachments } from "@/components/MeetingAttachments";
 import { SignaturePad, type SignaturePadHandle } from "@/components/SignaturePad";
 import { Alert, Button, Card, PageShell, Spinner, Subtitle, Title } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -112,6 +113,8 @@ export default function ReunionPage() {
                 {meeting.description || <span className="text-slate-400">Sin texto</span>}
               </div>
             </div>
+
+            <MeetingAttachments meeting={meeting} token={token} onChange={setMeeting} />
 
             <div className="grid grid-cols-2 gap-2">
               <Button variant="secondary" onClick={() => handlePdf("view")} disabled={pdfBusy !== null}>

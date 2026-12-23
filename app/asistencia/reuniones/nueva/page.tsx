@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Button, Card, Field, PageShell, Spinner, Title, inputClass } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import { MEETING_ATTACHMENT_MAX_BYTES, formatSize, oversizedFile, uploadMeetingFiles } from "@/lib/meeting";
 import { employeeAuth } from "@/lib/storage";
 import type { Meeting, MeetingEmployee } from "@/lib/types";
 
@@ -37,6 +38,7 @@ export default function NuevaReunionPage() {
   const [selected, setSelected] = useState<MeetingEmployee[]>([]);
   const [query, setQuery] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
 
   useEffect(() => {
     api
@@ -66,6 +68,8 @@ export default function NuevaReunionPage() {
     if (!name.trim()) return setError("Indica el título de la reunión");
     if (!date) return setError("Indica la fecha de la reunión");
     if (selected.length === 0) return setError("Invita al menos a un empleado");
+    const big = oversizedFile(files);
+    if (big) return setError(`«${big.name}» supera el máximo de ${MEETING_ATTACHMENT_MAX_BYTES / (1024 * 1024)} MB`);
     setSubmitting(true);
     setError(null);
     try {
@@ -74,6 +78,16 @@ export default function NuevaReunionPage() {
         { name: name.trim(), date, description, attendee_ids: selected.map((e) => e.id) },
         token
       );
+      if (files.length > 0) {
+        try {
+          await uploadMeetingFiles(res.meeting.id, files, token);
+        } catch (err) {
+          // La reunión ya existe: se avisa y se pueden volver a adjuntar desde su ficha
+          alert(`La reunión se ha creado, pero no se pudieron subir los adjuntos: ${
+            err instanceof ApiError ? err.message : "error de conexión"
+          }`);
+        }
+      }
       router.replace(`/asistencia/reuniones/${res.meeting.id}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Error de conexión");
@@ -160,10 +174,43 @@ export default function NuevaReunionPage() {
           />
         </Field>
 
+        <div className="flex flex-col gap-1 text-sm">
+          <span className="font-medium text-slate-700">Adjuntos (opcional)</span>
+          {files.map((file, index) => (
+            <div key={`${file.name}-${index}`} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2">
+              <span className="min-w-0 truncate text-slate-800">{file.name}</span>
+              <span className="flex shrink-0 items-center gap-2 text-xs text-slate-500">
+                {formatSize(file.size)}
+                <button
+                  type="button"
+                  onClick={() => setFiles((prev) => prev.filter((_, i) => i !== index))}
+                  aria-label={`Quitar ${file.name}`}
+                  className="flex h-5 w-5 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"
+                >
+                  ×
+                </button>
+              </span>
+            </div>
+          ))}
+          <label className="w-full cursor-pointer rounded-lg border border-dashed border-slate-300 px-4 py-3 text-center font-medium text-slate-700 hover:bg-slate-50">
+            📎 Adjuntar archivos
+            <input
+              type="file"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                const picked = Array.from(e.target.files || []);
+                e.target.value = "";
+                setFiles((prev) => [...prev, ...picked]);
+              }}
+            />
+          </label>
+        </div>
+
         {error ? <Alert type="error">{error}</Alert> : null}
 
         <Button onClick={handleCreate} disabled={submitting}>
-          {submitting ? "Creando…" : "Crear reunión"}
+          {submitting ? (files.length ? "Creando y subiendo adjuntos…" : "Creando…") : "Crear reunión"}
         </Button>
       </Card>
     </PageShell>
