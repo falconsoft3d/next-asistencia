@@ -291,3 +291,39 @@ export interface LineInput {
   percentage: number;
   done_qty: number;
 }
+
+export interface MeetingPerson {
+  id: number;
+  name: string;
+}
+
+export interface MeetingSignature {
+  employee_id: number;
+  name: string;
+  role: "organizer" | "attendee";
+  signed: boolean;
+  signed_date: string;
+  image: string;
+}
+
+export interface Meeting {
+  id: number;
+  name: string;
+  date: string;
+  organizer: MeetingPerson;
+  attendees: MeetingPerson[];
+  is_organizer: boolean;
+  signed_by_me: boolean;
+  signed_count: number;
+  participant_count: number;
+  state: "pending" | "signed";
+  description?: string;
+  signatures?: MeetingSignature[];
+}
+
+export interface MeetingEmployee {
+  id: number;
+  name: string;
+  job: string;
+  company: string;
+}
