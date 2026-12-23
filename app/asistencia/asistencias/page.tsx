@@ -16,6 +16,10 @@ function fmt(dt: string) {
   return new Date(dt).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
+function hours(value: number | null | undefined) {
+  return Number(value || 0).toFixed(2);
+}
+
 export default function AsistenciasPage() {
   const token = employeeAuth.getToken();
   const [rows, setRows] = useState<AttendanceRow[]>([]);
@@ -47,9 +51,16 @@ export default function AsistenciasPage() {
                 <span className="font-medium text-slate-800">{fmt(row.check_in)}</span>
                 <span className="text-slate-500">→ {fmt(row.check_out)}</span>
               </div>
-              <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+              <div className="mt-1 flex flex-wrap items-start justify-between gap-2 text-xs text-slate-500">
                 <span>{row.project_name}</span>
-                <span>UD {row.ud.toFixed(2)} · Total HH {row.total_hh.toFixed(2)}</span>
+                <div className="ml-auto flex flex-col items-end gap-0.5 text-right">
+                  <span>
+                    Obra (h) {hours(row.ud)} · Total (h) {hours(row.total_hh)}
+                  </span>
+                  <span>
+                    Desplazamiento (h) {hours(row.mod)} · T. Extra (h) {hours(row.overtime_hours)}
+                  </span>
+                </div>
               </div>
               {row.note ? <p className="mt-1 text-xs text-slate-500">{row.note}</p> : null}
               <div className="mt-2">
